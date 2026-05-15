@@ -1,0 +1,51 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PostCard from "@/components/blog/PostCard.astro";
+import CategorySidebar from "@/components/blog/CategorySidebar.astro";
+import { getVisiblePosts, sortPostsByDateDesc } from "@/utils/posts";
+
+export const prerender = false;
+
+const activeCategory = Astro.url.searchParams.get("category") ?? undefined;
+
+const allPosts = sortPostsByDateDesc(
+  getVisiblePosts(await getCollection("posts"), { includeDrafts: import.meta.env.DEV })
+);
+
+const posts = activeCategory
+  ? allPosts.filter((p) => p.data.category === activeCategory)
+  : allPosts;
+
+const categories = [...new Set(allPosts.map((p) => p.data.category).filter(Boolean))].sort();
+---
+
+<BaseLayout title={activeCategory ? `${activeCategory} 文章` : "归档"} description="SecNotes 的全部网络安全学习文章归档。">
+  <div class="home-layout page-shell">
+    <div class="home-sidebar">
+      <CategorySidebar categories={categories} active={activeCategory} />
+    </div>
+    <main class="home-main">
+      <section class="hero">
+        <p class="eyebrow">archive</p>
+        <h1>{activeCategory ? `分类：${activeCategory}` : "文章归档"}</h1>
+        <p>按发布时间整理的学习记录，适合回看某个阶段的实验和主题演进。</p>
+      </section>
+      <section class="section">
+        {
+          posts.length === 0 ? (
+            <article class="post-card">
+              <h3>暂无文章</h3>
+              <p>{activeCategory ? `分类 "${activeCategory}" 下还没有文章。` : "还没有任何文章。"}</p>
+            </article>
+          ) : (
+            <div class="grid">
+              {posts.map((post) => <PostCard post={post} />)}
+            </div>
+          )
+        }
+      </section>
+    </main>
+  </div>
+</BaseLayout>
+

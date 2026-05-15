@@ -1,0 +1,1 @@
+ALTER TABLE "drafts" ADD COLUMN "tags" TEXT NOT NULL DEFAULT '';

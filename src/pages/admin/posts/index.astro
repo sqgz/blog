@@ -1,0 +1,86 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { listDrafts } from "@/server/draft-repository";
+import { getPrisma } from "@/server/db";
+
+export const prerender = false;
+
+const drafts = await listDrafts(getPrisma());
+---
+
+<BaseLayout title="草稿后台" description="管理网络安全博客草稿。">
+  <section class="admin-shell">
+    <div class="admin-title">
+      <div>
+        <p class="eyebrow">admin / drafts</p>
+        <h1>草稿</h1>
+      </div>
+      <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <a class="button secondary" href="/admin/comments/">评论管理</a>
+        <a class="button secondary" href="/admin/images/">图片管理</a>
+        <a class="button" href="/admin/posts/new/">新建草稿</a>
+        <button class="button secondary" id="logout-btn" type="button">退出</button>
+      </div>
+    </div>
+
+    {
+      drafts.length === 0 ? (
+        <article class="post-card">
+          <h2>还没有草稿</h2>
+          <p>新建一篇安全学习笔记，先存到数据库草稿里。</p>
+        </article>
+      ) : (
+        <div class="table-scroll">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>标题</th>
+                <th>Slug</th>
+                <th>状态</th>
+                <th>更新时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {drafts.map((draft) => (
+                <tr>
+                  <td>
+                    <strong>{draft.title}</strong>
+                    <br />
+                    <span class="meta">{draft.excerpt}</span>
+                  </td>
+                  <td><code>{draft.slug}</code></td>
+                  <td>{draft.status}</td>
+                  <td>{draft.updatedAt.toLocaleString("zh-CN")}</td>
+                  <td>
+                    <a href={`/admin/posts/${draft.id}/edit/`}>编辑</a>
+                    <button class="del-draft-btn" data-id={draft.id} type="button" style="color:#f87171;background:none;border:none;cursor:pointer;margin-left:0.5rem;">删除</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>
+
+<script>
+  document.getElementById("logout-btn")?.addEventListener("click", async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/admin/portal";
+  });
+
+  document.querySelectorAll(".del-draft-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = (btn as HTMLElement).dataset.id!;
+      if (!confirm("确定删除此草稿？已发布的文章也会被删除。")) return;
+      try {
+        const res = await fetch(`/api/admin/drafts/${id}`, { method: "DELETE" });
+        if (!res.ok) { alert("删除失败"); return; }
+        (btn as HTMLElement).closest("tr")?.remove();
+      } catch { alert("网络错误"); }
+    });
+  });
+</script>

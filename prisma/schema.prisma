@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+}
+
+enum CommentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DraftStatus {
+  DRAFT
+  READY
+  PUBLISHED
+}
+
+enum KnowledgeNodeType {
+  VULNERABILITY
+  TOOL
+  TECHNIQUE
+  LAB
+  STANDARD
+  CONCEPT
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  role         UserRole   @default(ADMIN)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  sessions     Session[]
+  reviewed     Comment[]  @relation("ReviewedComments")
+  auditLogs    AuditLog[]
+  drafts       Draft[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Comment {
+  id              String        @id @default(cuid())
+  postSlug        String        @map("post_slug")
+  authorName      String        @map("author_name")
+  authorEmailHash String?       @map("author_email_hash")
+  content         String
+  status          CommentStatus @default(PENDING)
+  ipHash          String?       @map("ip_hash")
+  userAgentHash   String?       @map("user_agent_hash")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  reviewedAt      DateTime?     @map("reviewed_at")
+  reviewedById    String?       @map("reviewed_by_id")
+  reviewedBy      User?         @relation("ReviewedComments", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([postSlug, status])
+  @@index([createdAt])
+  @@map("comments")
+}
+
+model PostView {
+  postSlug  String   @id @map("post_slug")
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("post_views")
+}
+
+model Draft {
+  id        String      @id @default(cuid())
+  slug      String      @unique
+  title     String
+  excerpt   String
+  content   String
+  tags      String      @default("")
+  category  String      @default("未分类")
+  status    DraftStatus @default(DRAFT)
+  authorId  String      @map("author_id")
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@map("drafts")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?  @map("actor_id")
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String   @map("target_type")
+  targetId   String?  @map("target_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model KnowledgeNode {
+  id            String            @id @default(cuid())
+  name          String
+  slug          String            @unique
+  type          KnowledgeNodeType
+  description   String
+  createdAt     DateTime          @default(now()) @map("created_at")
+  outgoingEdges KnowledgeEdge[]   @relation("KnowledgeEdgeSource")
+  incomingEdges KnowledgeEdge[]   @relation("KnowledgeEdgeTarget")
+
+  @@index([type])
+  @@map("knowledge_nodes")
+}
+
+model KnowledgeEdge {
+  id        String        @id @default(cuid())
+  sourceId  String        @map("source_id")
+  targetId  String        @map("target_id")
+  relation  String
+  createdAt DateTime      @default(now()) @map("created_at")
+  source    KnowledgeNode @relation("KnowledgeEdgeSource", fields: [sourceId], references: [id], onDelete: Cascade)
+  target    KnowledgeNode @relation("KnowledgeEdgeTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, targetId, relation])
+  @@index([targetId])
+  @@map("knowledge_edges")
+}

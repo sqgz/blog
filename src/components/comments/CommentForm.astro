@@ -1,0 +1,68 @@
+<div class="comment-form-container">
+  <h3>发表评论</h3>
+  <form id="comment-form" class="comment-form">
+    <div class="field">
+      <label for="comment-name">昵称 <span class="required">*</span></label>
+      <input id="comment-name" name="authorName" type="text" required maxlength="100" />
+    </div>
+    <div class="field">
+      <label for="comment-email">邮箱（选填，不会公开）</label>
+      <input id="comment-email" name="authorEmail" type="email" />
+    </div>
+    <div class="field">
+      <label for="comment-content">评论内容 <span class="required">*</span></label>
+      <textarea id="comment-content" name="content" required maxlength="5000" rows="4"></textarea>
+    </div>
+    <div id="comment-error" class="notice error" style="display: none;"></div>
+    <div id="comment-success" class="notice" style="display: none;">评论已提交，等待审核后显示。</div>
+    <button class="button" type="submit">提交评论</button>
+  </form>
+</div>
+
+<script>
+  const form = document.getElementById("comment-form") as HTMLFormElement | null;
+  const errorEl = document.getElementById("comment-error");
+  const successEl = document.getElementById("comment-success");
+
+  if (form) {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (errorEl) errorEl.style.display = "none";
+      if (successEl) successEl.style.display = "none";
+
+      const formData = new FormData(form);
+      const postSlug = window.location.pathname.replace(/^\/posts\//, "").replace(/\/$/, "");
+
+      const body = {
+        postSlug,
+        authorName: (formData.get("authorName") as string).trim(),
+        authorEmail: (formData.get("authorEmail") as string).trim() || undefined,
+        content: (formData.get("content") as string).trim(),
+      };
+
+      try {
+        const res = await fetch("/api/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error?.message ?? "提交失败");
+        }
+
+        if (successEl) {
+          successEl.style.display = "block";
+        }
+        form.reset();
+      } catch (err) {
+        if (errorEl) {
+          errorEl.textContent = err instanceof Error ? err.message : "提交失败";
+          errorEl.style.display = "block";
+        }
+      }
+    });
+  }
+</script>

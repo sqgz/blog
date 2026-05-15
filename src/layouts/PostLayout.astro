@@ -1,0 +1,38 @@
+---
+import type { CollectionEntry } from "astro:content";
+import BaseLayout from "./BaseLayout.astro";
+import CommentList from "@/components/comments/CommentList.astro";
+import CommentForm from "@/components/comments/CommentForm.astro";
+
+interface Props {
+  post: CollectionEntry<"posts">;
+}
+
+const { post } = Astro.props;
+---
+
+<BaseLayout title={post.data.title} description={post.data.description}>
+  <article class="article">
+    <header class="article-header">
+      <p class="eyebrow">{post.data.category} / {post.data.difficulty}</p>
+      <h1>{post.data.title}</h1>
+      <p>{post.data.description}</p>
+      <div class="meta">
+        <time datetime={post.data.date.toISOString()}>{post.data.date.toLocaleDateString("zh-CN")}</time>
+        {post.data.lab && <span>{post.data.lab}</span>}
+        {post.data.series && <span>{post.data.series}</span>}
+      </div>
+      <div class="tag-list">
+        {post.data.tags.map((tag) => <a class="tag" href={`/tags/${encodeURIComponent(tag)}/`}>#{tag}</a>)}
+      </div>
+    </header>
+    <div class="article-content">
+      <slot />
+    </div>
+  </article>
+
+  <section class="comments-section">
+    <CommentList />
+    <CommentForm />
+  </section>
+</BaseLayout>

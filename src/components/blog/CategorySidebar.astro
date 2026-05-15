@@ -1,0 +1,78 @@
+---
+interface Props {
+  categories: string[];
+  active?: string;
+}
+
+const { categories, active } = Astro.props;
+---
+
+<aside class="sidebar">
+  <nav class="sidebar-nav">
+    <span class="sidebar-title">分类</span>
+    <ul class="sidebar-list">
+      <li>
+        <a
+          href="/archive/"
+          class:list={["sidebar-link", { active: !active }]}
+        >
+          全部
+        </a>
+      </li>
+      {categories.map((cat) => (
+        <li>
+          <a
+            href={`/archive/?category=${encodeURIComponent(cat)}`}
+            class:list={["sidebar-link", { active: active === cat }]}
+          >
+            {cat}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+</aside>
+
+<style>
+.sidebar-nav {
+  position: sticky;
+  top: 5rem;
+}
+
+.sidebar-title {
+  display: block;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 0.6rem;
+  padding-left: 0.5rem;
+}
+
+.sidebar-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.sidebar-link {
+  display: block;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.87rem;
+  color: var(--muted);
+  transition: all 0.2s;
+}
+
+.sidebar-link:hover {
+  color: var(--text);
+}
+
+.sidebar-link.active {
+  color: var(--accent);
+  font-weight: 500;
+}
+</style>

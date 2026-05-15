@@ -1,0 +1,71 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+export const prerender = false;
+
+if (Astro.cookies.has("session_token")) {
+  return Astro.redirect("/admin/posts");
+}
+---
+
+<BaseLayout title="管理员登录">
+  <section class="admin-shell" style="max-width: 480px;">
+    <div class="admin-title">
+      <div>
+        <p class="eyebrow">admin / login</p>
+        <h1>管理员登录</h1>
+      </div>
+    </div>
+
+    <div id="login-error" class="notice error" style="display: none;"></div>
+
+    <form id="login-form" class="admin-form">
+      <div class="field">
+        <label for="email">邮箱</label>
+        <input id="email" name="email" type="email" required autocomplete="email" />
+      </div>
+      <div class="field">
+        <label for="password">密码</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" />
+      </div>
+      <button class="button" type="submit">登录</button>
+    </form>
+  </section>
+</BaseLayout>
+
+<script>
+  const form = document.getElementById("login-form") as HTMLFormElement;
+  const errorEl = document.getElementById("login-error")!;
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errorEl.style.display = "none";
+
+    const formData = new FormData(form);
+    const body = {
+      email: formData.get("email") as string,
+      password: formData.get("password") as string,
+    };
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        errorEl.textContent = data.error?.message ?? "登录失败";
+        errorEl.style.display = "block";
+        return;
+      }
+
+      window.location.href = data.redirect ?? "/admin/posts";
+    } catch {
+      errorEl.textContent = "网络错误，请重试";
+      errorEl.style.display = "block";
+    }
+  });
+</script>

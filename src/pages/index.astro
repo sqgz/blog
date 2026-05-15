@@ -1,0 +1,54 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PostCard from "@/components/blog/PostCard.astro";
+import BloggerCard from "@/components/blog/BloggerCard.astro";
+import CategorySidebar from "@/components/blog/CategorySidebar.astro";
+import { getVisiblePosts, sortPostsByDateDesc } from "@/utils/posts";
+
+export const prerender = false;
+
+const posts = sortPostsByDateDesc(
+  getVisiblePosts(await getCollection("posts"), { includeDrafts: import.meta.env.DEV })
+);
+const latestPosts = posts.slice(0, 6);
+const categories = [...new Set(posts.map((p) => p.data.category).filter(Boolean))].sort();
+---
+
+<BaseLayout title="SecNotes">
+  <div class="home-layout page-shell">
+    <div class="home-sidebar">
+      <BloggerCard />
+      <CategorySidebar categories={categories} />
+    </div>
+    <main class="home-main">
+      <section class="hero">
+        <p class="eyebrow">$ whoami && cat learning-path.md</p>
+        <h1>悟已往之不谏，知来者之可追。</h1>
+        <p>
+          这里用于记录网络安全的学习记录........
+        </p>
+      </section>
+
+      <section class="section">
+        <div class="section-title">
+          <h2>最新文章</h2>
+          <a href="/archive/">查看归档</a>
+        </div>
+        {
+          latestPosts.length === 0 ? (
+            <article class="post-card">
+              <h3>暂无文章</h3>
+              <p>还没有发布任何文章。</p>
+            </article>
+          ) : (
+            <div class="grid">
+              {latestPosts.map((post) => <PostCard post={post} />)}
+            </div>
+          )
+        }
+      </section>
+    </main>
+  </div>
+</BaseLayout>
+

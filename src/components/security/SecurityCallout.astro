@@ -1,0 +1,13 @@
+---
+interface Props {
+  title: string;
+  tone?: "info" | "warning" | "danger";
+}
+
+const { title, tone = "info" } = Astro.props;
+---
+
+<aside class:list={["callout", tone]}>
+  <p class="callout-title">{title}</p>
+  <slot />
+</aside>

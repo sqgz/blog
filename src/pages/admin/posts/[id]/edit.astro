@@ -1,0 +1,319 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getDraftById } from "@/server/draft-repository";
+import { getPrisma } from "@/server/db";
+import { slugExistsAsMdx } from "@/server/publish";
+
+export const prerender = false;
+
+const draft = await getDraftById(getPrisma(), Astro.params.id ?? "");
+if (!draft) {
+  return Astro.redirect("/admin/posts/?error=not-found");
+}
+
+const saved = Astro.url.searchParams.has("saved");
+const error = Astro.url.searchParams.get("error");
+const mdxExists = await slugExistsAsMdx(draft.slug);
+---
+
+<BaseLayout title={`编辑：${draft.title}`} description="编辑网络安全学习博客草稿。">
+  <section class="admin-shell">
+    <div class="admin-title">
+      <div>
+        <p class="eyebrow">admin / edit draft</p>
+        <h1>编辑草稿</h1>
+      </div>
+      <a class="button secondary" href="/admin/posts/">返回列表</a>
+    </div>
+
+    {saved && <div class="notice">已保存。</div>}
+    {error && <div class="notice error">{error}</div>}
+    <div id="publish-notice" class="notice" style="display: none;"></div>
+    <div id="publish-error" class="notice error" style="display: none;"></div>
+
+    {mdxExists && (
+      <div class="notice">
+        此草稿已发布，对应文件：src/content/posts/{draft.slug}.mdx
+      </div>
+    )}
+
+    <form class="admin-form" method="post" action={`/api/admin/drafts/${draft.id}`}>
+      <div class="field">
+        <label for="title">标题</label>
+        <input id="title" name="title" required value={draft.title} />
+      </div>
+      <div class="field">
+        <label for="slug">Slug</label>
+        <input id="slug" name="slug" required value={draft.slug} />
+      </div>
+      <div class="field">
+        <label for="excerpt">摘要</label>
+        <input id="excerpt" name="excerpt" required value={draft.excerpt} />
+      </div>
+      <div class="field">
+        <label for="tags">标签（逗号分隔，如：web, xss, ctf）</label>
+        <input id="tags" name="tags" value={draft.tags ?? ""} />
+      </div>
+      <div class="field">
+        <label for="category">分类</label>
+        <input id="category" name="category" value={draft.category ?? "未分类"} />
+      </div>
+      <div class="field">
+        <label for="status">状态</label>
+        <select id="status" name="status">
+          <option value="DRAFT" selected={draft.status === "DRAFT"}>DRAFT</option>
+          <option value="READY" selected={draft.status === "READY"}>READY</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="content">正文 MDX</label>
+        <textarea id="content" name="content" required>{draft.content}</textarea>
+      </div>
+      <div class="form-actions">
+        <button class="button" type="submit">保存修改</button>
+        {draft.status === "READY" && Astro.locals?.user && (
+          <button class="button publish" type="button" id="publish-btn" data-draft-id={draft.id}>发布文章</button>
+        )}
+        {mdxExists && Astro.locals?.user && (
+          <>
+            <button class="button" type="button" id="update-btn" data-draft-id={draft.id}>更新文章</button>
+            <button class="button secondary" type="button" id="unpublish-btn" data-draft-id={draft.id}>取消发布</button>
+          </>
+        )}
+        <a class="button secondary" href="/admin/posts/">取消</a>
+        <button class="button secondary" type="button" id="delete-draft-btn" data-draft-id={draft.id} style="color:#f87171;">删除草稿</button>
+      </div>
+    </form>
+  </section>
+</BaseLayout>
+
+{draft.status === "READY" && Astro.locals?.user && (
+  <script>
+    const publishBtn = document.getElementById("publish-btn");
+    const publishNotice = document.getElementById("publish-notice")!;
+    const publishError = document.getElementById("publish-error")!;
+
+    publishBtn?.addEventListener("click", async () => {
+      publishBtn.setAttribute("disabled", "true");
+      publishNotice.style.display = "none";
+      publishError.style.display = "none";
+
+      try {
+        const res = await fetch(`/api/admin/drafts/${publishBtn.dataset.draftId}/publish`, { method: "POST" });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error?.message ?? "发布失败");
+        }
+
+        publishNotice.textContent = data.message ?? `文章已发布。文件已写入 src/content/posts/${data.slug}.mdx，重启 dev server 或重新 build 后可见。`;
+        publishNotice.style.display = "block";
+        publishBtn.setAttribute("disabled", "true");
+        publishBtn.textContent = "部署中…";
+      } catch (err) {
+        publishError.textContent = err instanceof Error ? err.message : "发布失败";
+        publishError.style.display = "block";
+        publishBtn.removeAttribute("disabled");
+      }
+    });
+  </script>
+)}
+
+{mdxExists && Astro.locals?.user && (
+  <script>
+    const updateBtn = document.getElementById("update-btn");
+    const unpublishBtn = document.getElementById("unpublish-btn");
+    const publishNotice = document.getElementById("publish-notice")!;
+    const publishError = document.getElementById("publish-error")!;
+
+    updateBtn?.addEventListener("click", async () => {
+      updateBtn.setAttribute("disabled", "true");
+      publishNotice.style.display = "none";
+      publishError.style.display = "none";
+
+      try {
+        const res = await fetch(`/api/admin/drafts/${updateBtn.dataset.draftId}/update`, { method: "POST" });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error?.message ?? "更新失败");
+        }
+
+        publishNotice.textContent = data.message ?? "文章已更新，正在部署中，约 10 秒后可见";
+        publishNotice.style.display = "block";
+        updateBtn.textContent = "部署中…";
+        setTimeout(() => { window.location.reload(); }, 15000);
+      } catch (err) {
+        publishError.textContent = err instanceof Error ? err.message : "更新失败";
+        publishError.style.display = "block";
+        updateBtn.removeAttribute("disabled");
+      }
+    });
+
+    unpublishBtn?.addEventListener("click", async () => {
+      unpublishBtn.setAttribute("disabled", "true");
+      publishNotice.style.display = "none";
+      publishError.style.display = "none";
+
+      try {
+        const res = await fetch(`/api/admin/drafts/${unpublishBtn.dataset.draftId}/unpublish`, { method: "POST" });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error?.message ?? "取消发布失败");
+        }
+
+        publishNotice.textContent = data.message ?? "已取消发布，正在重新部署，约 10 秒后生效";
+        publishNotice.style.display = "block";
+        unpublishBtn.setAttribute("disabled", "true");
+        unpublishBtn.textContent = "部署中…";
+        setTimeout(() => { window.location.reload(); }, 15000);
+      } catch (err) {
+        publishError.textContent = err instanceof Error ? err.message : "取消发布失败";
+        publishError.style.display = "block";
+        unpublishBtn.removeAttribute("disabled");
+      }
+    });
+  </script>
+)}
+
+<script>
+  const deleteBtn = document.getElementById("delete-draft-btn");
+  deleteBtn?.addEventListener("click", async () => {
+    if (!confirm("确定删除此草稿？已发布的文章也会被删除，此操作不可撤销。")) return;
+    deleteBtn.setAttribute("disabled", "true");
+    try {
+      const res = await fetch(`/api/admin/drafts/${deleteBtn.dataset.draftId}`, { method: "DELETE" });
+      if (!res.ok) { alert("删除失败"); deleteBtn.removeAttribute("disabled"); return; }
+      window.location.href = "/admin/posts/";
+    } catch {
+      alert("网络错误");
+      deleteBtn.removeAttribute("disabled");
+    }
+  });
+</script>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.js"></script>
+<script is:inline src="/admin-editor.js"></script>
+
+<style>
+  .EasyMDEContainer {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .EasyMDEContainer .CodeMirror {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    border: none !important;
+    font-family: var(--font-mono);
+    font-size: 0.92rem;
+  }
+
+  .CodeMirror-gutters {
+    background: var(--surface-2) !important;
+    border-right-color: var(--border) !important;
+  }
+
+  .CodeMirror-cursor {
+    border-left-color: var(--accent) !important;
+  }
+
+  .editor-toolbar {
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border) !important;
+    padding: 0.3rem 0.4rem;
+  }
+
+  .editor-toolbar button {
+    color: var(--muted) !important;
+    border-radius: var(--radius-sm);
+  }
+
+  .editor-toolbar button:hover,
+  .editor-toolbar button.active {
+    background: var(--surface-3) !important;
+    border-color: var(--border) !important;
+  }
+
+  .editor-toolbar i.separator {
+    border-left-color: var(--border) !important;
+    margin: 0 4px;
+  }
+
+  .editor-statusbar {
+    background: var(--surface-2);
+    border-top: 1px solid var(--border);
+    color: var(--muted) !important;
+    font-size: 0.78rem;
+    padding: 0.35rem 0.6rem;
+  }
+
+  .editor-preview {
+    background: var(--bg) !important;
+    padding: 1.2rem !important;
+  }
+
+  .editor-preview-active {
+    border-left: 1px solid var(--border) !important;
+  }
+
+  .editor-preview-side {
+    border-left: 1px solid var(--border) !important;
+  }
+
+  .cm-s-easymde .cm-header-1 { font-size: 1.6rem; }
+  .cm-s-easymde .cm-header-2 { font-size: 1.3rem; }
+
+  /* Drop overlay */
+  .drop-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    border: 3px dashed var(--accent);
+    border-radius: var(--radius);
+    background: rgba(74, 222, 128, 0.08);
+    pointer-events: none;
+  }
+
+  .drop-overlay.active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+  }
+
+  .drop-overlay-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--accent);
+    font-size: 1.1rem;
+    font-weight: 600;
+    pointer-events: none;
+  }
+
+  .drop-overlay-inner svg {
+    opacity: 0.8;
+    width: 48px;
+    height: 48px;
+  }
+
+  .EasyMDEContainer .CodeMirror-fullscreen {
+    z-index: 60 !important;
+    background: var(--bg) !important;
+  }
+
+  .editor-toolbar.fullscreen {
+    z-index: 60 !important;
+    background: var(--surface-2);
+  }
+
+  .editor-preview-side {
+    background: var(--bg) !important;
+  }
+</style>

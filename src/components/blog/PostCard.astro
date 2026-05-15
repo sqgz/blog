@@ -1,0 +1,63 @@
+---
+import type { CollectionEntry } from "astro:content";
+
+interface Props {
+  post: CollectionEntry<"posts">;
+}
+
+const { post } = Astro.props;
+const difficultyClass =
+  post.data.difficulty === "beginner" ? "diff-beginner" :
+  post.data.difficulty === "intermediate" ? "diff-intermediate" :
+  post.data.difficulty === "advanced" ? "diff-advanced" : "";
+---
+
+<article class="post-card">
+  <div class="meta">
+    <time datetime={post.data.date.toISOString()}>{post.data.date.toLocaleDateString("zh-CN")}</time>
+    <span class="meta-category">{post.data.category}</span>
+    {post.data.difficulty && <span class={`difficulty ${difficultyClass}`}>{post.data.difficulty}</span>}
+  </div>
+  <h3><a href={`/posts/${post.id}/`}>{post.data.title}</a></h3>
+  <p>{post.data.description}</p>
+  <div class="tag-list">
+    {post.data.tags.slice(0, 3).map((tag) => <a class="tag" href={`/tags/${encodeURIComponent(tag)}/`}>#{tag}</a>)}
+    {post.data.tags.length > 3 && <span class="more-tag">+{post.data.tags.length - 3}</span>}
+  </div>
+</article>
+
+<style>
+.more-tag {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.meta-category {
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}
+
+.difficulty {
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.diff-beginner {
+  background: rgba(74, 222, 128, 0.12);
+  color: var(--accent);
+}
+
+.diff-intermediate {
+  background: rgba(251, 191, 36, 0.12);
+  color: var(--warning);
+}
+
+.diff-advanced {
+  background: rgba(251, 113, 133, 0.12);
+  color: var(--danger);
+}
+</style>

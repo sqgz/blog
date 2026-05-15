@@ -1,0 +1,25 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PostCard from "@/components/blog/PostCard.astro";
+import { getVisiblePosts, sortPostsByDateDesc } from "@/utils/posts";
+
+export const prerender = false;
+
+const allPosts = getVisiblePosts(await getCollection("posts"), { includeDrafts: import.meta.env.DEV });
+const tag = Astro.params.tag ?? "";
+const posts = sortPostsByDateDesc(allPosts.filter((post) => post.data.tags.includes(tag)));
+---
+
+<BaseLayout title={`标签：${tag}`} description={`SecNotes 中 #${tag} 标签下的文章。`}>
+  <section class="hero page-shell">
+    <p class="eyebrow">tag</p>
+    <h1>#{tag}</h1>
+    <p>与 {tag} 相关的学习记录和实验复盘。</p>
+  </section>
+  <section class="section page-shell">
+    <div class="grid">
+      {posts.map((post) => <PostCard post={post} />)}
+    </div>
+  </section>
+</BaseLayout>

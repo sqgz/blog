@@ -1,0 +1,23 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { collectTagCounts, getVisiblePosts } from "@/utils/posts";
+
+export const prerender = false;
+
+const posts = getVisiblePosts(await getCollection("posts"), { includeDrafts: import.meta.env.DEV });
+const tags = collectTagCounts(posts);
+---
+
+<BaseLayout title="标签" description="SecNotes 的网络安全主题标签。">
+  <section class="hero page-shell">
+    <p class="eyebrow">tags</p>
+    <h1>主题标签</h1>
+    <p>从漏洞类型、工具、靶场和学习方向切入，快速找到相关笔记。</p>
+  </section>
+  <section class="section page-shell">
+    <div class="tag-list">
+      {tags.map(({ tag, count }) => <a class="tag" href={`/tags/${encodeURIComponent(tag)}/`}>#{tag} ({count})</a>)}
+    </div>
+  </section>
+</BaseLayout>
